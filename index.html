@@ -1154,7 +1154,7 @@ body:not(.dept-none) #gate{display:none}
         <div class="card">
           <div class="tablewrap">
             <table>
-              <thead><tr><th>Auftragsnr.</th><th>Kunde / Adresse</th><th>Std.</th><th style="text-align:center">Schlüssel</th><th style="text-align:center">UH</th><th>Status</th><th></th></tr></thead>
+              <thead><tr><th id="thNr">Auftragsnr.</th><th>Kunde / Adresse</th><th>Std.</th><th style="text-align:center">Schlüssel</th><th style="text-align:center">UH</th><th>Status</th><th></th></tr></thead>
               <tbody id="ordersTbody"></tbody>
             </table>
           </div>
@@ -1406,6 +1406,7 @@ var DEPT = null;
 var KP = DEPT==='uh' ? 'cs-dispo-uh-' : 'cs-dispo-';
 var DEPT_NAME = DEPT==='uh' ? 'Unterhaltsreinigung' : 'Putzfrauenservice';
 document.querySelectorAll('.dn').forEach(function(e){ e.textContent = DEPT_NAME; });
+document.addEventListener('DOMContentLoaded',function(){ if(DEPT!=='uh') return; var th=document.getElementById('thNr'); if(th) th.textContent='Objektnr.'; var si=document.getElementById('searchInput'); if(si) si.placeholder='Objektnr., Auftragsnr., Adresse oder Kunde suchen …'; });
 (function(){ var a=document.getElementById('deptAvatar'); if(a) a.textContent = DEPT==='uh' ? 'UH' : 'PFS';
   document.title = 'Dispo-Manager ' + (DEPT ? DEPT_NAME : ''); })();
 </script>
@@ -1651,6 +1652,8 @@ async function parseRapportPdf(buf, fileIdx){
     let street=null, plzOrt=null;
     const afterTitleIdx = titleMatch.index + titleMatch[0].length;
     const adresseObjektIdx = leftText.indexOf('Adresse (Objekt', afterTitleIdx);
+    const objMatch = leftText.match(/Adresse\s*\(Objekt\s+([\d][\d\s-]*\d)\s*\)/);
+    const objektNr = objMatch ? objMatch[1].replace(/\s+/g,'') : null;
     const headerBlock = leftText.slice(afterTitleIdx, adresseObjektIdx>-1 ? adresseObjektIdx : afterTitleIdx+250).trim();
     const headerLines = headerBlock.split('\n').map(l=>l.trim()).filter(Boolean);
     for(let i=headerLines.length-1;i>=0;i--){
@@ -1708,7 +1711,7 @@ async function parseRapportPdf(buf, fileIdx){
       }
     }
 
-    orders.push({auftragNr, bezeichnung, street, plzOrt, customerName, customerEmail, aufwand, dateStdPairs, zeit, dispoDatum, aktiv, notes, introAppointment});
+    orders.push({auftragNr, objektNr, bezeichnung, street, plzOrt, customerName, customerEmail, aufwand, dateStdPairs, zeit, dispoDatum, aktiv, notes, introAppointment});
   }
   return orders;
 }
@@ -1761,6 +1764,7 @@ function buildOrder({auftragNr, addressStreet, addressPlzOrt, typ, rapport, extr
 
   return {
     auftragNr,
+    objektNr: (rapport ? rapport.objektNr : null) || null,
     address: (street ? street+', ' : '') + plzOrt,
     customerName: (rapport ? rapport.customerName : null) || null,
     customerEmail: (rapport ? rapport.customerEmail : null) || null,
@@ -1785,6 +1789,11 @@ function buildOrder({auftragNr, addressStreet, addressPlzOrt, typ, rapport, extr
     notifiedTime: null
   };
 }
+
+/* UH zeigt in der Planung die Objektnummer (aus dem Arbeitsrapport) statt der Auftragsnummer.
+   Intern bleibt auftragNr der Schlüssel. Fehlt die Objektnr. (kein Rapport), wird die Auftragsnr. gezeigt. */
+function dispNr(o){ return (DEPT==='uh' && o && o.objektNr) ? o.objektNr : (o ? String(o.auftragNr) : ''); }
+function dispNrLabel(){ return DEPT==='uh' ? 'Objektnr.' : 'Auftragsnr.'; }
 
 function mergeOrders(listRows, rapportOrders, targetDatum){
   const rapportMap = {};
@@ -2701,7 +2710,7 @@ function mapPopupHtml(o){
   const tourOptions = tours.map(t=>`<option value="${t.id}" ${o.assignedTourId===t.id?'selected':''}>${t.name}</option>`).join('');
   return `
     <div class="map-pop" data-nr="${o.auftragNr}" style="min-width:230px;max-width:260px">
-      <div style="font-weight:700;font-size:13.5px;margin-bottom:6px">${o.auftragNr}${o.manual?' <span class="muted" style="font-weight:400;font-size:11.5px">(manuell)</span>':(o.extra?' <span class="muted" style="font-weight:400;font-size:11.5px">(neu erkannt)</span>':'')}</div>
+      <div style="font-weight:700;font-size:13.5px;margin-bottom:6px">${dispNr(o)}${o.manual?' <span class="muted" style="font-weight:400;font-size:11.5px">(manuell)</span>':(o.extra?' <span class="muted" style="font-weight:400;font-size:11.5px">(neu erkannt)</span>':'')}</div>
       <dl style="display:grid;grid-template-columns:72px 1fr;gap:4px 8px;font-size:12px;margin:0 0 8px">
         <dt class="muted">Adresse</dt><dd style="margin:0;font-weight:500">${o.address}${o.kanton ? ' <span class="muted" style="font-weight:400">('+o.kanton+')</span>' : ''}</dd>
         <dt class="muted">Kunde</dt><dd style="margin:0;font-weight:500">${o.customerName || '–'}</dd>
@@ -3151,7 +3160,7 @@ function renderDashboard(){
   } else {
     open.slice(0,8).forEach(o=>{
       const li = document.createElement('li');
-      li.innerHTML = `<div class="ic"></div><div class="tx"><b>${o.auftragNr} · ${o.customerName || o.address.split(',')[0]}</b><small>${o.address}${o.aufwand!=null? ' · '+fmtHoursShort(o.aufwand*60):''}</small></div>`;
+      li.innerHTML = `<div class="ic"></div><div class="tx"><b>${dispNr(o)} · ${o.customerName || o.address.split(',')[0]}</b><small>${o.address}${o.aufwand!=null? ' · '+fmtHoursShort(o.aufwand*60):''}</small></div>`;
       li.addEventListener('click', ()=>{ goView('list'); openOrderPanel(o.auftragNr); });
       list.appendChild(li);
     });
@@ -3179,7 +3188,7 @@ function filteredOrders(){
   const list = orders.filter(o=>{
     if(onlyOpen && o.assignedTourId) return false;
     if(!searchTerm) return true;
-    const hay = `${o.auftragNr} ${o.address} ${o.customerName||''}`.toLowerCase();
+    const hay = `${o.auftragNr} ${o.objektNr||''} ${o.address} ${o.customerName||''}`.toLowerCase();
     return hay.includes(searchTerm);
   });
   /* Nach Kanton gruppiert (unbekannt zuletzt), innerhalb des Kantons nach PLZ, damit
@@ -3384,7 +3393,7 @@ function renderOrdersList(){
     }
     const tr = document.createElement('tr');
     tr.setAttribute('aria-selected', o.auftragNr===selectedAuftragNr ? 'true':'false');
-    tr.innerHTML = `<td class="name">${o.auftragNr}</td><td>${o.customerName ? o.customerName+'<br><span class="muted" style="font-weight:400">'+o.address+'</span>' : o.address}</td><td class="num">${o.aufwand!=null ? fmtHoursShort(o.aufwand*60) : '–'}</td><td style="text-align:center"></td><td style="text-align:center"></td><td>${statusBadge(o)}</td><td style="text-align:center"></td>`;
+    tr.innerHTML = `<td class="name">${dispNr(o)}</td><td>${o.customerName ? o.customerName+'<br><span class="muted" style="font-weight:400">'+o.address+'</span>' : o.address}</td><td class="num">${o.aufwand!=null ? fmtHoursShort(o.aufwand*60) : '–'}</td><td style="text-align:center"></td><td style="text-align:center"></td><td>${statusBadge(o)}</td><td style="text-align:center"></td>`;
     { const t = lvTagHtml(o); if(t) tr.children[1].insertAdjacentHTML('beforeend', '<div style="margin-top:5px">'+t+'</div>'); }
     tr.addEventListener('click', ()=> openOrderPanel(o.auftragNr));
     tr.children[3].appendChild(keyToggleEl(o));
@@ -3394,7 +3403,7 @@ function renderOrdersList(){
 
     const row = document.createElement('div');
     row.className='mrow';
-    row.innerHTML = `<div class="tx"><b>${o.auftragNr} · ${o.customerName || o.address.split(',')[0]}</b><small>${o.address}</small></div>`;
+    row.innerHTML = `<div class="tx"><b>${dispNr(o)} · ${o.customerName || o.address.split(',')[0]}</b><small>${o.address}</small></div>`;
     { const t = lvTagHtml(o); if(t) row.querySelector('.tx').insertAdjacentHTML('beforeend', '<div style="margin-top:3px">'+t+'</div>'); }
     row.appendChild(keyToggleEl(o));
     row.appendChild(uhToggleEl(o));
@@ -3424,7 +3433,7 @@ function openOrderPanel(auftragNr){
   const o = orders.find(x=>x.auftragNr===auftragNr);
   if(!o) return;
   document.getElementById('panelEyebrow').textContent = o.manual ? 'Manuell hinzugefügt' : (o.extra ? 'Neu erkannt (nicht in Disponentenliste)' : 'Auftrag');
-  document.getElementById('panelTitle').textContent = o.auftragNr;
+  document.getElementById('panelTitle').textContent = dispNr(o);
 
   const suggestion = suggestedEmployee(o, tours);
   const tourOptions = tours.map(t=>`<option value="${t.id}" ${o.assignedTourId===t.id?'selected':''}>${t.name}</option>`).join('');
@@ -3593,7 +3602,7 @@ async function generateTourDispoPdf(opts){
   };
   const colHeads = () => {
     y -= 14;
-    [[L+10,'Nr.'],[L+36,'Zeit'],[L+108,'Std.'],[L+152,'Auftrag'],[L+212,'Adresse'],[L+388,'Bezeichnung']].forEach(([x,t])=> page.drawText(t, { x, y, size:8.5, font:reg, color:GREY }));
+    [[L+10,'Nr.'],[L+36,'Zeit'],[L+108,'Std.'],[L+152,DEPT==='uh'?'Objekt':'Auftrag'],[L+212,'Adresse'],[L+388,'Bezeichnung']].forEach(([x,t])=> page.drawText(t, { x, y, size:8.5, font:reg, color:GREY }));
     y -= 6; page.drawLine({ start:{x:L,y}, end:{x:R,y}, thickness:.6, color:LINE });
   };
   const band = (label, rightText, col, cont, probeTxt) => {
@@ -3625,7 +3634,7 @@ async function generateTourDispoPdf(opts){
     if(team>1 && nominalMin!=null && !o.isEinfuehrung){
       page.drawText(T('je ' + String(Math.round(jobDurationMinutes(o.aufwand, team, false)/60*100)/100).replace('.',',') + ' Std.'), { x:L+108, y:y-8, size:6.5, font:reg, color:GREY });
     }
-    page.drawText(T(o.auftragNr), { x:L+152, y, size:10, font:reg, color:INK });
+    page.drawText(T(dispNr(o)), { x:L+152, y, size:DEPT==='uh'?9:10, font:reg, color:INK });
     if(o.hasKey) drawKeyBadge(page, L+200, y+3.5, rgb, col);
     page.drawText(fit(o.address, reg, 9.5, 170), { x:L+212, y, size:9.5, font:reg, color:INK });
     page.drawText(fit(o.typ || '', reg, 10, 100), { x:L+388, y, size:10, font:reg, color:INK });
@@ -3684,7 +3693,7 @@ async function generateTourDispoPdf(opts){
       y -= 14;
       const col = hexToRgb01(t.color);
       drawKeyBadge(page, L+6, y+3.5, rgb, col);
-      page.drawText(T(o.auftragNr), { x:L+20, y, size:9.5, font:reg, color:rgb(col.r,col.g,col.b) });
+      page.drawText(T(dispNr(o)), { x:L+20, y, size:9.5, font:reg, color:rgb(col.r,col.g,col.b) });
     });
   }
   const freeNames = tours.filter(t=> freeTours.includes(t.id) && !(byTour[t.id]||[]).length).map(t=>t.name);
@@ -3934,7 +3943,7 @@ function lvRender(){
     else if(lvFiles.length){ nNone++; badge=`<span class="lv-b lv-no">keine ${W}</span>`; }
     else badge='';
     const opts = `<option value="-1">– keine ${W} –</option>` + lvFiles.map((f,i)=>`<option value="${i}"${a===i?' selected':''}>${f.archId?'Gespeichert: ':''}${esc(f.name)} (${f.pages} S.)</option>`).join('');
-    return `<tr><td><b>${esc(o.auftragNr)}</b></td><td>${esc(o.customerName||'')}<br><span class="muted">${esc(o.address || [o.street,o.plzOrt].filter(Boolean).join(', '))}</span></td><td><select data-lv="${esc(o.auftragNr)}"${lvFiles.length?'':' disabled'}>${opts}</select></td><td>${badge}</td></tr>`;
+    return `<tr><td><b>${esc(dispNr(o))}</b></td><td>${esc(o.customerName||'')}<br><span class="muted">${esc(o.address || [o.street,o.plzOrt].filter(Boolean).join(', '))}</span></td><td><select data-lv="${esc(o.auftragNr)}"${lvFiles.length?'':' disabled'}>${opts}</select></td><td>${badge}</td></tr>`;
   }).join('');
   document.getElementById('lvTable').innerHTML = items.length
     ? `<table class="lv-t"><tr><th>Auftrag</th><th>Kunde / Adresse</th><th>${W}</th><th>Zuordnung</th></tr>${rows}</table>`
@@ -4218,7 +4227,7 @@ function renderTouren(){
         items.map(o=>{
           const dur = jobDurationMinutes(o.aufwand, effTeam(t), o.isEinfuehrung);
           const end = timeToMin(o.assignedTime) + dur;
-          return `<div class="stopline"><span class="swatch" style="background:${t.color}"></span><span class="tm">${o.assignedTime}–${minToTime(end)}</span><span class="ad">${o.auftragNr} · ${o.customerName || o.address.split(',')[0]}</span><button class="rm" data-unassign="${o.auftragNr}" aria-label="Zuteilung entfernen">×</button></div>`;
+          return `<div class="stopline"><span class="swatch" style="background:${t.color}"></span><span class="tm">${o.assignedTime}–${minToTime(end)}</span><span class="ad">${dispNr(o)} · ${o.customerName || o.address.split(',')[0]}</span><button class="rm" data-unassign="${o.auftragNr}" aria-label="Zuteilung entfernen">×</button></div>`;
         }).join('')
       }
     `;
@@ -4948,7 +4957,7 @@ async function generateFilledPdf(){
       const tour = tours.find(t=>t.id===o.assignedTourId);
       const col = tour ? hexToRgb01(tour.color) : hexToRgb01('#2BB6B7');
       drawKeyBadge(targetPage, 46.5, cursorY+4, rgb, col);
-      targetPage.drawText(o.auftragNr, { x:60, y:cursorY+1, size:7.5, font:fontReg, color:rgb(col.r,col.g,col.b) });
+      targetPage.drawText(dispNr(o), { x:60, y:cursorY+1, size:7.5, font:fontReg, color:rgb(col.r,col.g,col.b) });
       cursorY -= 13;
     });
   }
