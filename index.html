@@ -1653,7 +1653,7 @@ async function parseRapportPdf(buf, fileIdx){
     const afterTitleIdx = titleMatch.index + titleMatch[0].length;
     const adresseObjektIdx = leftText.indexOf('Adresse (Objekt', afterTitleIdx);
     const objMatch = leftText.match(/Adresse\s*\(Objekt\s+([\d][\d\s-]*\d)\s*\)/);
-    const objektNr = objMatch ? objMatch[1].replace(/\s+/g,'') : null;
+    const objektNr = objMatch ? objMatch[1].replace(/\s+/g,'').split('-')[0] : null;
     const headerBlock = leftText.slice(afterTitleIdx, adresseObjektIdx>-1 ? adresseObjektIdx : afterTitleIdx+250).trim();
     const headerLines = headerBlock.split('\n').map(l=>l.trim()).filter(Boolean);
     for(let i=headerLines.length-1;i>=0;i--){
@@ -1792,7 +1792,7 @@ function buildOrder({auftragNr, addressStreet, addressPlzOrt, typ, rapport, extr
 
 /* UH zeigt in der Planung die Objektnummer (aus dem Arbeitsrapport) statt der Auftragsnummer.
    Intern bleibt auftragNr der Schlüssel. Fehlt die Objektnr. (kein Rapport), wird die Auftragsnr. gezeigt. */
-function dispNr(o){ return (DEPT==='uh' && o && o.objektNr) ? o.objektNr : (o ? String(o.auftragNr) : ''); }
+function dispNr(o){ return (DEPT==='uh' && o && o.objektNr) ? String(o.objektNr).split('-')[0] : (o ? String(o.auftragNr) : ''); }
 function dispNrLabel(){ return DEPT==='uh' ? 'Objektnr.' : 'Auftragsnr.'; }
 
 function mergeOrders(listRows, rapportOrders, targetDatum){
