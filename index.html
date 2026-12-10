@@ -1006,10 +1006,21 @@ body:not(.dept-none) #gate{display:none}
 .deptcard h2{margin:0;font-size:21px;font-weight:500}
 .deptcard .ic{width:56px;height:56px;border-radius:14px;display:grid;place-items:center;background:var(--cs-aqua-bg);color:var(--cs-brand-text)}
 .deptcard .ic svg{width:28px;height:28px}
+#gate .grid2:has(.deptcard.wn){grid-template-columns:repeat(3,minmax(0,1fr));max-width:1040px;width:100%}
+#gate .gate-in:has(.deptcard.wn){max-width:1080px}
+@media (max-width:760px){#gate .grid2:has(.deptcard.wn){grid-template-columns:1fr}}
+.deptcard.wn .ic{position:relative;overflow:visible}
+.deptcard .ic svg.wn-hat{position:absolute;top:-30px;right:-22px;width:58px;height:50px;transform:rotate(16deg);overflow:visible}
+.deptcard .wn-sub{font-size:13px;color:var(--cs-fg-2,#767676);margin-top:-6px;text-align:center}
+.zm-sw{display:inline-flex;border:1px solid var(--cs-line);border-radius:8px;overflow:hidden;font:inherit;font-size:12.5px;font-weight:600;padding:0;background:#fff;cursor:pointer}
+.zm-sw span{padding:6px 12px;color:#767676}
+.zm-sw span.on{background:#1B8384;color:#fff}
+.zm-sw span.off{background:#e9eef0;color:#3C3C3B}
+.zm-sw:focus-visible{outline:3px solid var(--cs-brand-text);outline-offset:2px}
 .syncbar{display:flex;align-items:center;gap:10px;padding:12px 16px;margin-bottom:20px;flex-wrap:wrap;font-size:14px}
 .syncbar .dot{width:9px;height:9px;border-radius:50%;background:#2e9e74;box-shadow:0 0 0 4px #dff3ea;flex:none}
 .syncbar.off .dot{background:#d9892b;box-shadow:0 0 0 4px #fbeacf}
-.dept-pfs #uhNote,.dept-uh #notifyTools,.dept-uh #notifyStatus{display:none}
+.dept-pfs #uhNote,.dept-wn #uhNote,.dept-uh #notifyTools,.dept-uh #notifyStatus{display:none}
 .dept-uh #btnGeneratePdfOld{display:none}
 .avatar{font-size:11px}
 </style>
@@ -1042,6 +1053,7 @@ body:not(.dept-none) #gate{display:none}
     <div class="grid2">
       <button class="deptcard" data-pick="pfs" type="button"><div class="ic"><svg><use href="#i-home"/></svg></div><h2>Putzfrauenservice</h2></button>
       <button class="deptcard" data-pick="uh" type="button"><div class="ic"><svg><use href="#i-list"/></svg></div><h2>Unterhaltsreinigung</h2></button>
+      <button class="deptcard wn" data-pick="wn" type="button"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 2v20M4.5 6.5l15 11M19.5 6.5l-15 11M9 3.5l3 2.5 3-2.5M9 20.5l3-2.5 3 2.5"/></svg><svg class="wn-hat" viewBox="0 0 60 52" aria-hidden="true"><path d="M8 40 C14 22 26 8 44 6 C50 6 54 12 52 20 C46 14 40 16 36 22 C32 28 30 34 30 40 Z" fill="#c8102e"/><path d="M12 38 C20 24 30 14 42 10" stroke="#a00d24" stroke-width="2" fill="none" opacity=".5"/><rect x="4" y="36" width="32" height="10" rx="5" fill="#fff" stroke="#e6e6e6"/><circle cx="52" cy="22" r="6" fill="#fff" stroke="#e6e6e6"/></svg></div><h2>Weihnachten/Neujahr</h2><div class="wn-sub">21.12. – 10.01. · Springerteams PFS + UH</div></button>
     </div>
   </div>
 </div>
@@ -1391,8 +1403,8 @@ body:not(.dept-none) #gate{display:none}
 var DEPT = null;
 (function(){
   var h = (location.hash||'').replace('#','');
-  if(h==='pfs' || h==='uh') DEPT = h;
-  else { try{ var v = sessionStorage.getItem('cs-dispo-dept'); if(v==='pfs'||v==='uh') DEPT = v; }catch(e){} }
+  if(h==='pfs' || h==='uh' || h==='wn') DEPT = h;
+  else { try{ var v = sessionStorage.getItem('cs-dispo-dept'); if(v==='pfs'||v==='uh'||v==='wn') DEPT = v; }catch(e){} }
   document.body.classList.add(DEPT ? 'dept-'+DEPT : 'dept-none');
   document.querySelectorAll('[data-pick]').forEach(function(b){ b.addEventListener('click', function(){
     try{ sessionStorage.setItem('cs-dispo-dept', b.dataset.pick); }catch(e){}
@@ -1403,11 +1415,12 @@ var DEPT = null;
     history.replaceState(null,'',location.pathname+location.search); location.reload();
   }); });
 })();
-var KP = DEPT==='uh' ? 'cs-dispo-uh-' : 'cs-dispo-';
-var DEPT_NAME = DEPT==='uh' ? 'Unterhaltsreinigung' : 'Putzfrauenservice';
+var KP = DEPT==='uh' ? 'cs-dispo-uh-' : (DEPT==='wn' ? 'cs-dispo-wn-' : 'cs-dispo-');
+var DEPT_NAME = DEPT==='uh' ? 'Unterhaltsreinigung' : (DEPT==='wn' ? 'Weihnachten/Neujahr' : 'Putzfrauenservice');
 document.querySelectorAll('.dn').forEach(function(e){ e.textContent = DEPT_NAME; });
+document.addEventListener('DOMContentLoaded',function(){ if(DEPT!=='wn') return; var th=document.getElementById('thNr'); if(!th) return; var tr=th.parentNode; var z=document.createElement('th'); z.textContent='Zeitmitteilung'; z.style.textAlign='center'; tr.insertBefore(z, tr.children[5]); });
 document.addEventListener('DOMContentLoaded',function(){ if(DEPT!=='uh') return; var th=document.getElementById('thNr'); if(th) th.textContent='Objektnr.'; var si=document.getElementById('searchInput'); if(si) si.placeholder='Objektnr., Auftragsnr., Adresse oder Kunde suchen …'; });
-(function(){ var a=document.getElementById('deptAvatar'); if(a) a.textContent = DEPT==='uh' ? 'UH' : 'PFS';
+(function(){ var a=document.getElementById('deptAvatar'); if(a) a.textContent = DEPT==='uh' ? 'UH' : (DEPT==='wn' ? 'W/N' : 'PFS');
   document.title = 'Dispo-Manager ' + (DEPT ? DEPT_NAME : ''); })();
 </script>
 <script>
@@ -2160,7 +2173,7 @@ function saveTours(){
 }
 loadTours();
 function seedDefaultToursIfEmpty(){
-  if(tours.length>0 || DEPT==='uh') return;
+  if(tours.length>0 || DEPT==='uh' || DEPT==='wn') return;
   tours = SPRINGERTEAM.map(m=>({ id: uid(), name: m.name, teamSize: 1, color: m.color }));
   saveTours();
 }
@@ -3283,6 +3296,18 @@ function uhToggleEl(o){
   return btn;
 }
 
+/* Weihnachten/Neujahr: pro Auftrag wählen, ob der Kunde eine Zeitmitteilung bekommt (Standard: Ja). */
+function zmToggleEl(o){
+  const btn = document.createElement('button');
+  btn.type = 'button'; btn.className = 'zm-sw';
+  const on = !o.zmOff;
+  btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  btn.setAttribute('aria-label', on ? 'Zeitmitteilung: Ja – klicken für Nein' : 'Zeitmitteilung: Nein – klicken für Ja');
+  btn.innerHTML = `<span class="${on?'on':''}">Ja</span><span class="${on?'':'off'}">Nein</span>`;
+  btn.addEventListener('click', (e)=>{ e.stopPropagation(); o.zmOff = !o.zmOff; renderAll(); saveDayState(true); });
+  return btn;
+}
+
 /* Löschen: Loris soll fälschlich eingelesene oder nicht mehr benötigte
    Aufträge direkt aus der Liste entfernen können - mit Sicherheitsabfrage,
    damit nichts aus Versehen verschwindet. */
@@ -3430,7 +3455,7 @@ function renderOrdersList(){
     if(o.kanton !== lastKanton){
       lastKanton = o.kanton;
       const trh = document.createElement('tr');
-      trh.innerHTML = `<td colspan="7" style="background:var(--cs-bg-soft);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--cs-fg-2);font-weight:700;padding:8px 16px;cursor:default">${kantonLabel(o.kanton)}</td>`;
+      trh.innerHTML = `<td colspan="${DEPT==='wn'?8:7}" style="background:var(--cs-bg-soft);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--cs-fg-2);font-weight:700;padding:8px 16px;cursor:default">${kantonLabel(o.kanton)}</td>`;
       tbody.appendChild(trh);
       const rowh = document.createElement('div');
       rowh.style.cssText='background:var(--cs-bg-soft);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--cs-fg-2);font-weight:700;padding:8px 16px';
@@ -3445,6 +3470,7 @@ function renderOrdersList(){
     tr.children[3].appendChild(keyToggleEl(o));
     tr.children[4].appendChild(uhToggleEl(o));
     tr.children[6].appendChild(deleteOrderBtnEl(o));
+    if(DEPT==='wn'){ const td = document.createElement('td'); td.style.textAlign='center'; td.appendChild(zmToggleEl(o)); tr.insertBefore(td, tr.children[5]); }
     tbody.appendChild(tr);
 
     const row = document.createElement('div');
@@ -3453,11 +3479,12 @@ function renderOrdersList(){
     { const t = lvTagHtml(o); if(t) row.querySelector('.tx').insertAdjacentHTML('beforeend', '<div style="margin-top:3px">'+t+'</div>'); }
     row.appendChild(keyToggleEl(o));
     row.appendChild(uhToggleEl(o));
+    if(DEPT==='wn') row.appendChild(zmToggleEl(o));
     const statusWrap = document.createElement('span');
     statusWrap.innerHTML = statusBadge(o);
     row.appendChild(statusWrap.firstElementChild);
     row.appendChild(deleteOrderBtnEl(o));
-    row.addEventListener('click', (e)=>{ if(e.target.closest('.key-toggle') || e.target.closest('.icon-btn')) return; openOrderPanel(o.auftragNr); });
+    row.addEventListener('click', (e)=>{ if(e.target.closest('.key-toggle') || e.target.closest('.zm-sw') || e.target.closest('.icon-btn')) return; openOrderPanel(o.auftragNr); });
     mlist.appendChild(row);
   });
 
@@ -3847,6 +3874,9 @@ function lvScore(o, f){
   return sc;
 }
 /* ---- Gespeicherte Checklisten/LV je Kunde (Cloud, Tabelle dispo_checklisten) ---- */
+/* Weihnachten/Neujahr: liest die Checklisten von PFS und UH, speichert neue unter PFS. */
+function LV_DEPT(){ return DEPT==='wn' ? 'pfs' : DEPT; }
+function LV_DQ(){ return DEPT==='wn' ? 'in.(pfs,uh)' : 'eq.'+DEPT; }
 function lvKey(o){
   const A = lvAddr(o); const plz = (A.plzOrt.match(/^\d{4}/)||[''])[0];
   return (lvNorm(o.customerName).trim()+'|'+lvNorm(A.street).trim()+'|'+plz).slice(0,200);
@@ -3856,7 +3886,7 @@ async function lvArchLoad(force){
   if(!DEPT || lvArchBusy) return;
   if(lvArch && !force) return;
   lvArchBusy = true;
-  try{ lvArch = (await sb(`dispo_checklisten?dept=eq.${DEPT}&select=id,customer,street,plz_ort,fname,pages,text_idx,saved_at,quelle`)) || []; lvArchAt = Date.now(); }
+  try{ lvArch = (await sb(`dispo_checklisten?dept=${LV_DQ()}&select=id,customer,street,plz_ort,fname,pages,text_idx,saved_at,quelle`)) || []; lvArchAt = Date.now(); }
   catch(e){ console.warn('Checklisten-Ablage nicht erreichbar', e); if(!lvArch) lvArch = []; lvArchAt = Date.now(); }
   lvArchBusy = false;
 }
@@ -3884,7 +3914,7 @@ function lvTagHtml(o){
   return r ? `<span class="lv-tag" title="${q?q[1]:W+' gespeichert'}, Stand ${lvFmtDate(r.saved_at)}">✓ ${W} vorhanden${q?' · '+q[0]:''}</span>` : `<span class="lv-tag n">– keine ${W}</span>`;
 }
 async function lvArchBuf(id){
-  const rows = await sb(`dispo_checklisten?dept=eq.${DEPT}&id=eq.${encodeURIComponent(id)}&select=data`);
+  const rows = await sb(`dispo_checklisten?dept=${LV_DQ()}&id=eq.${encodeURIComponent(id)}&select=data`);
   return rows && rows[0] && rows[0].data ? base64ToArrayBuffer(rows[0].data) : null;
 }
 function lvMergeArch(){
@@ -3917,10 +3947,10 @@ async function lvSaveToArchive(){
     if(!f || f.archId || !f.buf || lvAuto[o.auftragNr]==='check') continue;
     try{
       const id = lvKey(o); if(!id.replace(/\|/g,'')) continue;
-      const ex = await sb(`dispo_checklisten?dept=eq.${DEPT}&id=eq.${encodeURIComponent(id)}&select=data,fname,saved_at`);
+      const ex = await sb(`dispo_checklisten?dept=eq.${LV_DEPT()}&id=eq.${encodeURIComponent(id)}&select=data,fname,saved_at`);
       const data = arrayBufferToBase64(f.buf);
       if(ex && ex[0] && ex[0].data===data) continue;
-      const row = { dept:DEPT, id, customer:o.customerName||'', street:lvAddr(o).street, plz_ort:lvAddr(o).plzOrt, fname:f.name, pages:f.pages,
+      const row = { dept:LV_DEPT(), id, customer:o.customerName||'', street:lvAddr(o).street, plz_ort:lvAddr(o).plzOrt, fname:f.name, pages:f.pages,
         text_idx:String(f.text||'').slice(0,6000), data, saved_at:new Date().toISOString() };
       if(ex && ex[0]){ row.prev_data = ex[0].data; row.prev_fname = ex[0].fname; row.prev_saved_at = ex[0].saved_at; rep++; }
       await sb('dispo_checklisten?on_conflict=dept,id', { method:'POST', headers:{ Prefer:'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(row) });
@@ -4351,9 +4381,9 @@ function renderPdfView(){
 
   const statusEl = document.getElementById('notifyStatus');
   const changedAssigned = assigned.filter(o=> o.assignedTourId!==o.notifiedTourId || o.assignedTime!==o.notifiedTime);
-  const excludedByType = changedAssigned.filter(o=> o.isUH || (excludeTypesEnabled() && isNotifyExcludedType(o)));
+  const excludedByType = changedAssigned.filter(o=> o.isUH || o.zmOff || (excludeTypesEnabled() && isNotifyExcludedType(o)));
   const pending = pendingNotifications();
-  const noEmail = changedAssigned.filter(o=> !o.customerEmail && !o.isUH && !isNotifyExcludedType(o));
+  const noEmail = changedAssigned.filter(o=> !o.customerEmail && !o.isUH && !o.zmOff && !isNotifyExcludedType(o));
   if(assigned.length===0){
     statusEl.textContent = 'Noch keine Aufträge zugeteilt.';
   } else if(pending.length===0 && noEmail.length===0 && excludedByType.length===0){
@@ -4362,7 +4392,7 @@ function renderPdfView(){
     const parts = [];
     if(pending.length>0) parts.push(`${pending.length} Zeitmitteilung${pending.length>1?'en':''} bereit zum Versand`);
     if(noEmail.length>0) parts.push(`${noEmail.length} ohne hinterlegte E-Mail (im Rapport keine gefunden)`);
-    if(excludedByType.length>0) parts.push(`${excludedByType.length} ohne Zeitmitteilung (Schlüssel-/Materiallieferung/Einführung)`);
+    if(excludedByType.length>0) parts.push(`${excludedByType.length} ohne Zeitmitteilung (${DEPT==='wn'?'auf «Nein» gestellt, ':''}Schlüssel-/Materiallieferung/Einführung)`);
     statusEl.textContent = parts.join(' · ') + '.';
   }
 }
@@ -4626,7 +4656,7 @@ function pendingNotifications(){
   return orders.filter(o=>
     o.assignedTourId && o.assignedTime && o.customerEmail &&
     (o.assignedTourId!==o.notifiedTourId || o.assignedTime!==o.notifiedTime) &&
-    !o.isUH &&
+    !o.isUH && !o.zmOff &&
     !(excludeTypesEnabled() && isNotifyExcludedType(o))
   );
 }
@@ -5161,8 +5191,10 @@ function kapMigrate(k){
   }
   return true;
 }
+/* Weihnachten/Neujahr nutzt die Kapazitätsliste des PFS (dort sind die UH-Springer eingetragen). */
+var KAP_DEPT = DEPT==='wn' ? 'pfs' : DEPT, KAP_KP = DEPT==='wn' ? 'cs-dispo-' : KP;
 function kapLoad(){
-  try{ const raw = localStorage.getItem(KP+'kap'); if(raw){ const o = JSON.parse(raw); if(o && Array.isArray(o.staff)){ kap = o; } } }catch(e){}
+  try{ const raw = localStorage.getItem(KAP_KP+'kap'); if(raw){ const o = JSON.parse(raw); if(o && Array.isArray(o.staff)){ kap = o; } } }catch(e){}
   if(!kap) kap = kapSeed();
   if(!kap.sat) kap.sat = { start:'', end:'', groups:{A:[],B:[]}, overrides:{} };
   kap.sat.groups = kap.sat.groups || {A:[],B:[]}; kap.sat.overrides = kap.sat.overrides || {};
@@ -5170,7 +5202,7 @@ function kapLoad(){
   if(kapMigrate(kap)) kapSave();
 }
 function kapSave(){
-  try{ localStorage.setItem(KP+'kap', JSON.stringify(kap)); }catch(e){}
+  try{ localStorage.setItem(KAP_KP+'kap', JSON.stringify(kap)); }catch(e){}
   cloudPushKap();
 }
 function cloudPushKap(){
@@ -5180,7 +5212,7 @@ function cloudPushKap(){
     try{
       const stamp = Date.now();
       await sb('dispo_settings?on_conflict=dept,key', { method:'POST', headers:{ Prefer:'resolution=merge-duplicates,return=minimal' },
-        body: JSON.stringify({ dept: DEPT, key:'kapazitaet', value: kap, updated_at: new Date(stamp).toISOString() }) });
+        body: JSON.stringify({ dept: KAP_DEPT, key:'kapazitaet', value: kap, updated_at: new Date(stamp).toISOString() }) });
       kapStamp = stamp; cloudSetOk(true);
     }catch(e){ console.warn(e); cloudSetOk(false); }
     kapTimer = null;
@@ -5188,7 +5220,7 @@ function cloudPushKap(){
 }
 async function kapCloudSync(){
   if(!DEPT) return;
-  const rows = await sb(`dispo_settings?dept=eq.${DEPT}&key=eq.kapazitaet&select=value,updated_at`) || [];
+  const rows = await sb(`dispo_settings?dept=eq.${KAP_DEPT}&key=eq.kapazitaet&select=value,updated_at`) || [];
   if(!rows.length){ if(!kapTimer) cloudPushKap(); return; }
   const st = cms(rows[0].updated_at);
   const v = rows[0].value;
@@ -5197,7 +5229,7 @@ async function kapCloudSync(){
     kap.cells = kap.cells || {}; kap.notes = kap.notes || {}; kap.sat = kap.sat || {start:'',end:'',groups:{A:[],B:[]},overrides:{}};
     kap.sat.groups = kap.sat.groups || {A:[],B:[]}; kap.sat.overrides = kap.sat.overrides || {};
     if(kapMigrate(kap)){ kapSave(); }
-    try{ localStorage.setItem(KP+'kap', JSON.stringify(kap)); }catch(e){}
+    try{ localStorage.setItem(KAP_KP+'kap', JSON.stringify(kap)); }catch(e){}
     if(typeof currentView !== 'undefined' && currentView === 'kap' && !kapPainting && !kapEditSat) renderKap();
   }
 }
