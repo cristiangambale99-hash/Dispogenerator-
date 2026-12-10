@@ -1996,6 +1996,7 @@ function renderSyncBar(){
 }
 function cloudPushDay(datum, data){
   if(!DEPT || !cloudReady || cloudApplying) return;
+  if(data && data.listFile && !data.listFile.base64) return;   // gekürzte Kopie aus dem Zwischenspeicher nie hochladen
   cloudPushPending = { datum, data };
   clearTimeout(cloudPushTimer);
   cloudPushTimer = setTimeout(async ()=>{
@@ -2052,7 +2053,7 @@ function cloudPushTours(){
 async function cloudPullDay(datum, st){
   const rows = await sb(`dispo_days?dept=eq.${DEPT}&datum=eq.${encodeURIComponent(datum)}&select=state,updated_at`);
   if(!rows || !rows[0]) return;
-  try{ localStorage.setItem(dayKey(datum), JSON.stringify(rows[0].state)); }catch(e){}
+  lsPutDay(datum, rows[0].state, datum === targetDatum);
   cloudStamp[datum] = st; cloudSaveStamps();
   if(datum === targetDatum && !dayDirty){
     cloudApplying = true;
@@ -2082,6 +2083,8 @@ async function cloudPoll(){
           try{ localStorage.removeItem(dayKey(d.targetDatum)); }catch(e){}
           delete cloudStamp[d.targetDatum]; cloudSaveStamps(); renderSavedDays();
         }
+      } else if(d.listFile && !d.listFile.base64){
+        // gekürzte Kopie ohne Cloud-Gegenstück: nicht hochladen
       } else if(cloudReady){
         cloudPushDay(d.targetDatum, d);
       } else {
@@ -2255,6 +2258,39 @@ function base64ToArrayBuffer(b64){
   return bytes.buffer;
 }
 function dayKey(datum){ return DAY_PREFIX + datum; }
+/* Browser-Speicher (localStorage, ca. 5 MB für PFS und UH zusammen) ist nur ein Zwischenspeicher;
+   massgebend ist die Cloud. Damit er nicht vollläuft, behalten nur der offene Tag die Aduna-Liste
+   (listFile, ~80 % der Grösse); bei allen anderen Tagen wird sie bei Bedarf aus der Cloud geholt. */
+function dayCompact(d){ return (d && d.listFile && d.listFile.base64) ? { ...d, listFile:{ name:d.listFile.name, cloud:true } } : d; }
+function lsFreeSpace(keepKey){
+  let freed = false;
+  try{
+    const stamps = {};   // nur Tage kürzen, die sicher in der Cloud liegen
+    ['cs-dispo-','cs-dispo-uh-'].forEach(pre=>{ try{ const m = JSON.parse(localStorage.getItem(pre+'cloud-stamps')||'{}')||{}; Object.keys(m).forEach(dt=> stamps[pre+'day-'+dt] = 1); }catch(e){} });
+    const keys = [];
+    for(let i=0;i<localStorage.length;i++){ const k = localStorage.key(i); if(k) keys.push(k); }
+    keys.forEach(k=>{
+      if(k===keepKey) return;
+      if(/^cs-dispo-(uh-)?rapp-/.test(k)){ localStorage.removeItem(k); freed = true; return; }   // Rapporte liegen in IndexedDB und Cloud
+      if(/^cs-dispo-(uh-)?day-/.test(k)){
+        const raw = localStorage.getItem(k);
+        if(stamps[k] && raw && raw.indexOf('"base64"')>-1){
+          try{ const d = JSON.parse(raw); const c = dayCompact(d); if(c!==d){ localStorage.setItem(k, JSON.stringify(c)); freed = true; } }catch(e){}
+        }
+      }
+    });
+  }catch(e){}
+  return freed;
+}
+function lsPutDay(datum, data, full){
+  const k = dayKey(datum);
+  const val = full ? data : dayCompact(data);
+  try{ localStorage.setItem(k, JSON.stringify(val)); return true; }catch(e){}
+  lsFreeSpace(k);
+  try{ localStorage.setItem(k, JSON.stringify(val)); return true; }catch(e){}
+  try{ localStorage.setItem(k, JSON.stringify(dayCompact(data))); return true; }catch(e){ console.warn('Browser-Speicher voll – Tag nur in der Cloud', e); return false; }
+}
+try{ lsFreeSpace(null); }catch(e){}
 
 /* Rapport-PDFs je Tag dauerhaft im Browser (IndexedDB) ablegen. localStorage ist dafür
    zu klein. So bleiben die Rapporte nach Neuladen oder beim Öffnen einer gespeicherten
@@ -2356,9 +2392,9 @@ function saveDayState(silent){
       listFile: { name: listFile.name, base64: arrayBufferToBase64(listFile.buf) },
       savedAt: new Date().toISOString()
     };
-    localStorage.setItem(dayKey(targetDatum), JSON.stringify(data));
-    dayDirty = false;
     try{ cloudPushDay(targetDatum, data); }catch(e){}
+    lsPutDay(targetDatum, data, true);
+    dayDirty = false;
     if(rappFiles.length && rappDatum!==targetDatum) saveRapporteStore(targetDatum);
     if(!silent) toast('Tagesdispo gespeichert', 'check');
     renderSavedDays();
@@ -2425,7 +2461,17 @@ function loadDayState(datum, silent){
       });
       if(added) saveTours();
     }
-    listFile = data.listFile ? { name: data.listFile.name, buf: base64ToArrayBuffer(data.listFile.base64) } : null;
+    listFile = (data.listFile && data.listFile.base64) ? { name: data.listFile.name, buf: base64ToArrayBuffer(data.listFile.base64) } : null;
+    if(data.listFile && !data.listFile.base64 && DEPT){
+      const want = data.targetDatum;
+      sb(`dispo_days?dept=eq.${DEPT}&datum=eq.${encodeURIComponent(want)}&select=state`).then(rows=>{
+        const lf = rows && rows[0] && rows[0].state && rows[0].state.listFile;
+        if(!lf || !lf.base64 || targetDatum!==want) return;
+        listFile = { name: lf.name, buf: base64ToArrayBuffer(lf.base64) };
+        try{ const cur = JSON.parse(localStorage.getItem(dayKey(want))||'null'); if(cur){ cur.listFile = lf; lsPutDay(want, cur, true); } }catch(e){}
+        renderUploads();
+      }).catch(e=>console.warn(e));
+    }
     document.getElementById('dashResults').hidden = false;
     document.getElementById('btnGoList').hidden = false;
     document.getElementById('btnSaveDay').hidden = false;
