@@ -8,10 +8,13 @@
 const BASE = (process.env.BEEKEEPER_URL || 'https://clean-service.ch.beekeeper.io').replace(/\/+$/,'');
 // Je Abteilung ein eigener Bot/Chat:
 //   PFS: BEEKEEPER_TOKEN, BEEKEEPER_CHAT_NAME (Standard «PFS: Dispo Springer-Team»), BEEKEEPER_CHAT_ID (optional)
+//   W/N: BEEKEEPER_TOKEN (PFS-Bot), BEEKEEPER_CHAT_NAME_WN (Standard «Dispo Springer-Team PFS + UH: Festtage 26/27»), BEEKEEPER_CHAT_ID_WN (optional)
 //   UH : BEEKEEPER_TOKEN_UH, BEEKEEPER_CHAT_NAME_UH (Standard «Dispo Springer-Team UH»), BEEKEEPER_CHAT_ID_UH (optional)
 const UH_HINT_ID = 'a6112c40-005f-49fe-8439-3d25437d0569';
 function ctxFor(dept){
   if(dept==='uh') return { token: process.env.BEEKEEPER_TOKEN_UH, tokenVar:'BEEKEEPER_TOKEN_UH', chatName: process.env.BEEKEEPER_CHAT_NAME_UH || 'Dispo Springer-Team UH', chatId: process.env.BEEKEEPER_CHAT_ID_UH || '', hintId: UH_HINT_ID };
+  // Weihnachten/Neujahr: gleicher PFS-Bot, eigener Festtage-Chat (PFS + UH)
+  if(dept==='wn') return { token: process.env.BEEKEEPER_TOKEN, tokenVar:'BEEKEEPER_TOKEN', chatName: process.env.BEEKEEPER_CHAT_NAME_WN || 'Dispo Springer-Team PFS + UH: Festtage 26/27', chatId: process.env.BEEKEEPER_CHAT_ID_WN || '', hintId:'', exactOnly:true };
   return { token: process.env.BEEKEEPER_TOKEN, tokenVar:'BEEKEEPER_TOKEN', chatName: process.env.BEEKEEPER_CHAT_NAME || 'PFS: Dispo Springer-Team', chatId: process.env.BEEKEEPER_CHAT_ID || '', hintId:'' };
 }
 
@@ -73,7 +76,7 @@ async function findChat(ctx){
     if(t === want) return { id: c.id, base: CHAT_BASE };
     if(!loose && t && (t.includes(want) || want.includes(t))) loose = { id: c.id, base: CHAT_BASE };
   }
-  if(loose) return loose;
+  if(loose && !ctx.exactOnly) return loose;
   if(ctx.hintId) return { id: ctx.hintId, base: CHAT_BASE };
   return null;
 }
