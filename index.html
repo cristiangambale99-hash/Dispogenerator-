@@ -1012,6 +1012,10 @@ body:not(.dept-none) #gate{display:none}
 .deptcard.wn .ic{position:relative;overflow:visible}
 .deptcard .ic svg.wn-hat{position:absolute;top:-30px;right:-22px;width:58px;height:50px;transform:rotate(16deg);overflow:visible}
 .deptcard .wn-sub{font-size:13px;color:var(--cs-fg-2,#767676);margin-top:-6px;text-align:center}
+.dnote{display:flex;gap:6px;align-items:flex-start;margin-top:6px;padding:6px 9px;border-radius:8px;background:#FFF6E0;border:1px solid #F2DFA7;color:#5A4500;font-size:13px;font-weight:500;line-height:1.35;max-width:46ch;white-space:normal;overflow-wrap:anywhere}
+.dnote span{min-width:0}
+.dnote svg{width:14px;height:14px;flex:0 0 14px;margin-top:2px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.dnote.dnote-stop{margin:-2px 0 10px 28px;font-size:12.5px;padding:5px 9px;max-width:60ch}
 .zm-sw{display:inline-flex;border:1px solid var(--cs-line);border-radius:8px;overflow:hidden;font:inherit;font-size:12.5px;font-weight:600;padding:0;background:#fff;cursor:pointer}
 .zm-sw span{padding:6px 12px;color:#767676}
 .zm-sw span.on{background:#1B8384;color:#fff}
@@ -1374,6 +1378,7 @@ body:not(.dept-none) #gate{display:none}
       <div class="field"><label for="aoStd">Stunden <span class="muted" style="font-weight:400" id="aoStdHint"></span></label><input type="text" id="aoStd" inputmode="decimal" autocomplete="off" placeholder="z. B. 2,5"></div>
     </div>
     <div class="field"><label for="aoMail">E-Mail für Zeitmitteilung <span class="muted" style="font-weight:400">(optional)</span></label><input type="email" id="aoMail" autocomplete="off" placeholder="kunde@beispiel.ch"></div>
+    <div class="field"><label for="aoNote">Notiz für Disponent und Personal <span class="muted" style="font-weight:400">(optional)</span></label><textarea id="aoNote" rows="3" maxlength="300" placeholder="z. B. Hintereingang benutzen, Hund im Haus, Schlüssel beim Nachbarn"></textarea><div class="muted" style="font-size:12.5px;margin-top:4px">Erscheint in der Planung und auf der Dispo-PDF</div></div>
     <div class="cs-switch-row" style="margin-bottom:6px">
       <div><div style="font-size:14px;font-weight:600">Schlüssel vorhanden</div><div class="muted" style="font-size:12.5px">Erscheint als Schlüssel-Symbol in der Dispo-PDF</div></div>
       <label class="cs-switch"><input type="checkbox" id="aoKey"><span class="trk"></span></label>
@@ -3296,6 +3301,10 @@ function uhToggleEl(o){
   return btn;
 }
 
+/* Notiz für Disponent und Personal (manuell erfasst) – erscheint in Liste, Touren, Panel und Dispo-PDF */
+function noteEsc(v){ return String(v==null?'':v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function dispoNoteHtml(o){ return o && o.dispoNote ? `<div class="dnote"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg><span>${noteEsc(o.dispoNote)}</span></div>` : ''; }
+
 /* Weihnachten/Neujahr: pro Auftrag wählen, ob der Kunde eine Zeitmitteilung bekommt (Standard: Ja). */
 function zmToggleEl(o){
   const btn = document.createElement('button');
@@ -3466,6 +3475,7 @@ function renderOrdersList(){
     tr.setAttribute('aria-selected', o.auftragNr===selectedAuftragNr ? 'true':'false');
     tr.innerHTML = `<td class="name">${dispNr(o)}</td><td>${o.customerName ? o.customerName+'<br><span class="muted" style="font-weight:400">'+o.address+'</span>' : o.address}</td><td class="num">${o.aufwand!=null ? fmtHoursShort(o.aufwand*60) : '–'}</td><td style="text-align:center"></td><td style="text-align:center"></td><td>${statusBadge(o)}</td><td style="text-align:center"></td>`;
     { const t = lvTagHtml(o); if(t) tr.children[1].insertAdjacentHTML('beforeend', '<div style="margin-top:5px">'+t+'</div>'); }
+    if(o.dispoNote) tr.children[1].insertAdjacentHTML('beforeend', dispoNoteHtml(o));
     tr.addEventListener('click', ()=> openOrderPanel(o.auftragNr));
     tr.children[3].appendChild(keyToggleEl(o));
     tr.children[4].appendChild(uhToggleEl(o));
@@ -3477,6 +3487,7 @@ function renderOrdersList(){
     row.className='mrow';
     row.innerHTML = `<div class="tx"><b>${dispNr(o)} · ${o.customerName || o.address.split(',')[0]}</b><small>${o.address}</small></div>`;
     { const t = lvTagHtml(o); if(t) row.querySelector('.tx').insertAdjacentHTML('beforeend', '<div style="margin-top:3px">'+t+'</div>'); }
+    if(o.dispoNote) row.querySelector('.tx').insertAdjacentHTML('beforeend', dispoNoteHtml(o));
     row.appendChild(keyToggleEl(o));
     row.appendChild(uhToggleEl(o));
     if(DEPT==='wn') row.appendChild(zmToggleEl(o));
@@ -3529,6 +3540,7 @@ function openOrderPanel(auftragNr){
       <dt>Schlüssel</dt><dd><button class="chip" id="panelKeyToggle" aria-pressed="${o.hasKey?'true':'false'}">${o.hasKey ? '✓ Vorhanden' : 'Nicht vorhanden'}</button></dd>
       <dt>UH-Auftrag</dt><dd><button class="chip" id="panelUhToggle" aria-pressed="${o.isUH?'true':'false'}">${o.isUH ? '✓ UH – keine Zeitmitteilung' : 'Nein'}</button></dd>
     </dl>
+    <div class="field" style="margin-top:14px"><label for="panelNote">Notiz für Disponent und Personal</label><textarea id="panelNote" rows="2" maxlength="300" placeholder="Optional – erscheint in der Planung und auf der Dispo-PDF">${noteEsc(o.dispoNote||'')}</textarea></div>
     ${fixHint}
     <h3 class="sec-t">Zuteilen</h3>
     <div class="pnl-assign">
@@ -3581,6 +3593,11 @@ function openOrderPanel(auftragNr){
     renderOrdersList();
     renderPdfView();
     saveDayState(true);
+  });
+  document.getElementById('panelNote').addEventListener('change', (e)=>{
+    const v = e.target.value.trim().replace(/\s+/g,' ');
+    if(v) o.dispoNote = v; else delete o.dispoNote;
+    renderAll(); saveDayState(true);
   });
   document.getElementById('panelKeyToggle').addEventListener('click', ()=>{
     o.hasKey = !o.hasKey;
@@ -3712,8 +3729,29 @@ async function generateTourDispoPdf(opts){
     page.drawText(fit(o.address, reg, 9.5, 170), { x:L+212, y, size:9.5, font:reg, color:INK });
     page.drawText(fit(o.typ || '', reg, 10, 100), { x:L+388, y, size:10, font:reg, color:INK });
     if(o.isUH) drawUhTag(page, R-22, y, col, bold, rgb);
+    if(o.dispoNote){
+      const lines = wrapNote('Notiz: ' + o.dispoNote, reg, 9, R-L-212-10).slice(0,2);
+      const h = 6 + lines.length*11;
+      page.drawRectangle({ x:L+206, y:y-10-h, width:R-L-206-4, height:h, color:rgb(1,.965,.88) });
+      const NC = rgb(.35,.27,0);
+      lines.forEach((ln,i)=>{
+        const yy = y-10-11*(i+1)+1;
+        if(i===0 && ln.startsWith('Notiz: ')){
+          page.drawText('Notiz:', { x:L+212, y:yy, size:9, font:bold, color:NC });
+          page.drawText(ln.slice(7), { x:L+212+bold.widthOfTextAtSize('Notiz: ',9), y:yy, size:9, font:reg, color:NC });
+        } else page.drawText(ln, { x:L+212, y:yy, size:9, font:reg, color:NC });
+      });
+      y -= h + 2;
+    }
     page.drawLine({ start:{x:L,y:y-10}, end:{x:R,y:y-10}, thickness:.5, color:LINE });
   };
+  function wrapNote(txt, font, size, maxW){
+    const words = T(txt).split(' '); const out = []; let cur = '';
+    words.forEach(w=>{ const t = cur ? cur+' '+w : w; if(font.widthOfTextAtSize(t, size) > maxW && cur){ out.push(cur); cur = w; } else cur = t; });
+    if(cur) out.push(cur);
+    if(out.length>2){ let l = out[1]; while(l.length && font.widthOfTextAtSize(l+' …', size) > maxW) l = l.slice(0,-1); out[1] = l+' …'; }
+    return out;
+  }
 
   activeTours.forEach(t=>{
     const col = hexToRgb01(t.color);
@@ -3726,7 +3764,7 @@ async function generateTourDispoPdf(opts){
     if(need(pr?4:3)) newPage(false);
     band(tourLabel + (t.teamSize>1?' (2 Personen)':''), right, col, false, pr);
     items.forEach((o,i)=>{
-      if(need(1)){ newPage(false); band(tourLabel, right, col, true, pr); }
+      if(need(o.dispoNote?2:1)){ newPage(false); band(tourLabel, right, col, true, pr); }
       const start = timeToMin(o.assignedTime);
       const dur = jobDurationMinutes(o.aufwand, effTeam(t), o.isEinfuehrung);
       drawRow(o, i+1, t, col, `${o.assignedTime} – ${minToTime(start+dur)}`, effTeam(t));
@@ -3739,7 +3777,7 @@ async function generateTourDispoPdf(opts){
     if(need(3)) newPage(false);
     band('Nicht zugeteilt', `${open.length} ${open.length===1?'Auftrag':'Aufträge'}`, grey, false);
     open.forEach(o=>{
-      if(need(1)){ newPage(false); band('Nicht zugeteilt', `${open.length} Aufträge`, grey, true); }
+      if(need(o.dispoNote?2:1)){ newPage(false); band('Nicht zugeteilt', `${open.length} Aufträge`, grey, true); }
       drawRow(o, '–', null, grey, '–', 1);
     });
     y -= 30;
@@ -4303,7 +4341,7 @@ function renderTouren(){
         items.map(o=>{
           const dur = jobDurationMinutes(o.aufwand, effTeam(t), o.isEinfuehrung);
           const end = timeToMin(o.assignedTime) + dur;
-          return `<div class="stopline"><span class="swatch" style="background:${t.color}"></span><span class="tm">${o.assignedTime}–${minToTime(end)}</span><span class="ad">${dispNr(o)} · ${o.customerName || o.address.split(',')[0]}</span><button class="rm" data-unassign="${o.auftragNr}" aria-label="Zuteilung entfernen">×</button></div>`;
+          return `<div class="stopline"><span class="swatch" style="background:${t.color}"></span><span class="tm">${o.assignedTime}–${minToTime(end)}</span><span class="ad">${dispNr(o)} · ${o.customerName || o.address.split(',')[0]}</span><button class="rm" data-unassign="${o.auftragNr}" aria-label="Zuteilung entfernen">×</button></div>${dispoNoteHtml(o).replace('class="dnote"','class="dnote dnote-stop"')}`;
         }).join('')
       }
     `;
@@ -5118,6 +5156,7 @@ function submitAddOrder(){
   const o = buildOrder({ auftragNr:nr, addressStreet:street, addressPlzOrt:plzOrt, typ, rapport, extra:false, targetDatum, preAssigned:null });
   o.manual = true;
   o.hasKey = document.getElementById('aoKey').checked;
+  { const nt = document.getElementById('aoNote').value.trim().replace(/\s+/g,' '); if(nt) o.dispoNote = nt; }
   if(o.isAbsence){ absenceOrders.push(o); } else { orders.push(o); }
 
   closeAddOrderModal();
