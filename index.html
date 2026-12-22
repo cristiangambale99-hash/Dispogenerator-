@@ -4655,6 +4655,10 @@ async function sendDispoToBeekeeper(){
         }
       } else notes.push('ohne Auftragsrapporte (nicht ausgewählt)');
     }
+    // Vercel nimmt pro Anfrage max. 4.5 MB an (Base64 +33 %): grosse PDFs in Teile aufteilen
+    const parts = [];
+    for(const f of files){ for(const p of await bkSplitPdf(f)) parts.push(p); }
+    files.length = 0; parts.forEach(p=>files.push(p));
     const refs = [];
     for(let i=0;i<files.length;i++){
       bkSetStatus(`Beekeeper: Datei ${i+1} von ${files.length} wird hochgeladen …`);
@@ -4678,6 +4682,34 @@ async function sendDispoToBeekeeper(){
     const b = document.getElementById('bkRetry'); if(b) b.addEventListener('click', ()=> sendDispoToBeekeeper());
   }finally{ bkBusy = false; lvSkip = false; try{ updateDeptUi(); }catch(e){} }
 }
+
+const BK_MAX_BYTES = 3000000;
+async function bkSplitPdf(f){
+  if(!f.bytes || f.bytes.length <= BK_MAX_BYTES) return [f];
+  const { PDFDocument } = PDFLib;
+  const src = await PDFDocument.load(f.bytes, { ignoreEncryption:true });
+  const n = src.getPageCount();
+  const base = f.name.replace(/\.pdf$/i,'');
+  async function build(from, to){
+    const d = await PDFDocument.create();
+    const pages = await d.copyPages(src, Array.from({length:to-from}, (_,i)=>from+i));
+    pages.forEach(pg=>d.addPage(pg));
+    return d.save({ useObjectStreams:true });
+  }
+  async function chunks(from, to){
+    const b = await build(from, to);
+    if(b.length <= BK_MAX_BYTES || to-from <= 1){
+      if(b.length > BK_MAX_BYTES) throw new Error(`Eine Seite in «${f.name}» ist grösser als 3 MB und kann nicht gesendet werden`);
+      return [b];
+    }
+    const mid = from + Math.ceil((to-from)/2);
+    return [...await chunks(from, mid), ...await chunks(mid, to)];
+  }
+  const list = await chunks(0, n);
+  if(list.length === 1) return [{ name:f.name, bytes:list[0] }];
+  return list.map((b,i)=>({ name:`${base} (Teil ${i+1} von ${list.length}).pdf`, bytes:b }));
+}
+function bkChatName(){ return DEPT==='uh' ? 'Dispo Springer-Team UH' : (DEPT==='wn' ? 'Dispo Springer-Team PFS + UH: Festtage 26/27' : 'PFS: Dispo Springer-Team'); }
 
 function updateDeptUi(){
   if(DEPT!=='uh') return;
@@ -4737,7 +4769,7 @@ function notifyRowHtml(o, statusHtml, swatchColor){
 function renderNotifyList(){
   try{ renderProvMailInfo(); }catch(e){}
   const bkl = document.getElementById('bkLabel');
-  if(bkl) bkl.textContent = bkSentAt ? 'Angepasste Dispo (mit Hinweis «Wichtig») und alle Auftragsrapporte in den Beekeeper-Chat «PFS: Dispo Springer-Team» senden' : 'Dispo und alle Auftragsrapporte zusätzlich in den Beekeeper-Chat «PFS: Dispo Springer-Team» senden';
+  if(bkl) bkl.textContent = bkSentAt ? `Angepasste Dispo (mit Hinweis «Wichtig») und alle Auftragsrapporte in den Beekeeper-Chat «${bkChatName()}» senden` : `Dispo und alle Auftragsrapporte zusätzlich in den Beekeeper-Chat «${bkChatName()}» senden`;
   const listEl = document.getElementById('notifyList');
   const introEl = document.getElementById('notifyModalIntro');
   const sendBtn = document.getElementById('notifySendBtn');
