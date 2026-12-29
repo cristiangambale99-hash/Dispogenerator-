@@ -3535,7 +3535,7 @@ function openOrderPanel(auftragNr){
       <dt>Kunde</dt><dd>${o.customerName || '–'}</dd>
       <dt>E-Mail</dt><dd>${o.customerEmail || '<span class="muted">keine im Rapport gefunden</span>'}</dd>
       <dt>Typ</dt><dd>${o.typ || '–'}</dd>
-      <dt>Aufwand</dt><dd>${o.aufwand!=null ? fmtHoursShort(o.aufwand*60) : '–'}</dd>
+      <dt>Aufwand</dt><dd><span style="display:inline-flex;align-items:center;gap:6px"><input id="panelAufwand" type="text" inputmode="decimal" aria-label="Aufwand in Stunden" value="${o.aufwand!=null ? String(o.aufwand).replace('.',',') : ''}" placeholder="z. B. 2,5" style="width:80px;padding:6px 8px;border:1px solid var(--cs-line);border-radius:8px;font:inherit;font-size:14px"> <span class="muted">Std.</span>${o.aufwandManual?' <span class="muted" style="font-size:12px">· angepasst</span>':''}</span></dd>
       <dt>Notizen</dt><dd>${o.notes || '–'}</dd>
       <dt>Schlüssel</dt><dd><button class="chip" id="panelKeyToggle" aria-pressed="${o.hasKey?'true':'false'}">${o.hasKey ? '✓ Vorhanden' : 'Nicht vorhanden'}</button></dd>
       <dt>UH-Auftrag</dt><dd><button class="chip" id="panelUhToggle" aria-pressed="${o.isUH?'true':'false'}">${o.isUH ? '✓ UH – keine Zeitmitteilung' : 'Nein'}</button></dd>
@@ -3593,6 +3593,14 @@ function openOrderPanel(auftragNr){
     renderOrdersList();
     renderPdfView();
     saveDayState(true);
+  });
+  document.getElementById('panelAufwand').addEventListener('change', (e)=>{
+    const raw = e.target.value.trim().replace(',', '.');
+    const v = parseFloat(raw);
+    if(raw==='' || !isFinite(v) || v<=0 || v>24){ e.target.value = o.aufwand!=null ? String(o.aufwand).replace('.',',') : ''; toast('Bitte Stunden zwischen 0 und 24 eingeben, z. B. 2,5', 'warning'); return; }
+    o.aufwand = Math.round(v*100)/100; o.missingAufwand = false; o.aufwandManual = true;
+    renderAll(); saveDayState(true); openOrderPanel(o.auftragNr);
+    toast('Aufwand auf ' + fmtHoursShort(o.aufwand*60) + ' angepasst', 'check');
   });
   document.getElementById('panelNote').addEventListener('change', (e)=>{
     const v = e.target.value.trim().replace(/\s+/g,' ');
